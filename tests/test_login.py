@@ -2,10 +2,12 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+URL_LOGIN = "https://www.saucedemo.com/"
+
 
 def test_login_exitoso(page: Page):
     # 1.Abrir la página de login
-    page.goto("https://www.saucedemo.com/")
+    page.goto(URL_LOGIN)
 
     # 2. Completar usuario y contraseña
     page.get_by_placeholder("Username").fill("standard_user")
@@ -31,7 +33,7 @@ def test_login_exitoso(page: Page):
 )
 def test_login_fallido(page: Page, usuario, password, mensaje_esperado):
     # 1. Abrir la página de login
-    page.goto("https://www.saucedemo.com/")
+    page.goto(URL_LOGIN)
 
     # 2. Completar con los datos de cada caso
     page.get_by_placeholder("Username").fill(usuario)

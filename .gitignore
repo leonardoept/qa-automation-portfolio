@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Notas de trabajo locales (no se publican)
+CLAUDE.md
+APRENDIZAJES.md
