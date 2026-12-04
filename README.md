@@ -9,6 +9,7 @@ Forma parte de mi transición de QA manual a **QA Automation**, aplicando buenas
 - **Python 3**
 - **Playwright** (API síncrona) – automatización de navegador
 - **Pytest** + **pytest-playwright** – ejecución, fixtures y parametrización
+- **Page Object Model** – separación entre páginas y tests
 - **Git / GitHub** – control de versiones
 
 ## ✅ Casos automatizados
@@ -26,9 +27,10 @@ Los casos negativos usan `@pytest.mark.parametrize`: un único test ejecutado co
 ## 📁 Estructura
 ```
 qa-automation-portfolio/
-├── pages/          # Page Objects (en construcción)
+├── pages/
+│   └── login_page.py   # Page Object de la pantalla de login
 ├── tests/
-│   └── test_login.py
+│   └── test_login.py   # tests que usan el Page Object
 ├── requirements.txt
 └── README.md
 ```
@@ -54,6 +56,7 @@ pytest -v --headed
 ```
 
 ## 💡 Buenas prácticas aplicadas
+- **Page Object Model**: localizadores y acciones de cada pantalla en `pages/`; los tests solo describen el caso y validan. Si cambia un elemento de la UI, se corrige en un solo lugar
 - Localizadores estables (`data-test`, roles y placeholders) en lugar de XPath frágiles
 - Validaciones positivas **y negativas** (`to_have_url` / `not_to_have_url`)
 - Esperas automáticas de Playwright (sin `sleep`)
@@ -61,7 +64,7 @@ pytest -v --headed
 - Commits con convención (`test:`, `docs:`, `chore:`)
 
 ## 🗺️ Próximos pasos
-- [ ] Page Object Model
+- [x] Page Object Model
 - [ ] Tests de API con `requests`
 - [ ] Validaciones de datos con SQL (PostgreSQL)
 - [x] Integración continua con GitHub Actions
