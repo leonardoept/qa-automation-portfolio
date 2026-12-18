@@ -1,39 +1,18 @@
-"""Tests de API sobre Restful Booker con Pytest + requests.
-
-Es el mismo escenario que en el repo Java con RestAssured:
-listar reservas, crear una, consultarla y validar un 404.
-"""
+"""Tests de API sobre Restful Booker: CRUD completo con autenticación."""
 import pytest
-import requests
+from jsonschema import validate
 
-BASE_URL = "https://restful-booker.herokuapp.com"
+from api.esquemas import BOOKING_SCHEMA, CREAR_BOOKING_SCHEMA
+from tests.datos import nueva_reserva
 
-# Restful Booker responde 418 (I'm a teapot) si no se envía Accept: application/json
-HEADERS = {"Content-Type": "application/json", "Accept": "application/json"}
-
-RESERVA = {
-    "firstname": "Leonardo",
-    "lastname": "Perez",
-    "totalprice": 150,
-    "depositpaid": True,
-    "bookingdates": {"checkin": "2026-12-10", "checkout": "2026-12-15"},
-    "additionalneeds": "Breakfast",
-}
+pytestmark = pytest.mark.api  # marca todos los tests de este archivo
 
 
-@pytest.fixture
-def reserva_creada():
-    """Crea una reserva y devuelve su id. La usan los tests que necesitan una reserva existente."""
-    respuesta = requests.post(f"{BASE_URL}/booking", json=RESERVA, headers=HEADERS, timeout=15)
-    assert respuesta.status_code == 200
-    return respuesta.json()["bookingid"]
+# ---------- Lectura ----------
+@pytest.mark.smoke
+def test_listar_reservas(api):
+    respuesta = api.listar()
 
-
-def test_listar_reservas():
-    # 1. Pedir la lista de reservas
-    respuesta = requests.get(f"{BASE_URL}/booking", headers=HEADERS, timeout=15)
-
-    # 2. Validar código y que la lista no esté vacía
     assert respuesta.status_code == 200
     reservas = respuesta.json()
     assert isinstance(reservas, list)
@@ -41,32 +20,80 @@ def test_listar_reservas():
     assert "bookingid" in reservas[0]
 
 
-def test_crear_reserva():
-    # 1. Crear la reserva
-    respuesta = requests.post(f"{BASE_URL}/booking", json=RESERVA, headers=HEADERS, timeout=15)
+def test_consultar_reserva_creada(api, reserva_creada):
+    respuesta = api.obtener(reserva_creada)
 
-    # 2. Validar código, que devuelve un id y que guardó los datos enviados
+    assert respuesta.status_code == 200
+    validate(instance=respuesta.json(), schema=BOOKING_SCHEMA)
+    assert respuesta.json() == nueva_reserva()
+
+
+def test_reserva_inexistente_devuelve_404(api):
+    respuesta = api.obtener(999999999)
+
+    assert respuesta.status_code == 404
+
+
+# ---------- Creación ----------
+@pytest.mark.smoke
+def test_crear_reserva(api, reservas_a_borrar):
+    datos = nueva_reserva()
+
+    respuesta = api.crear(datos)
+
     assert respuesta.status_code == 200
     cuerpo = respuesta.json()
-    assert isinstance(cuerpo["bookingid"], int)
-    assert cuerpo["booking"] == RESERVA
+    reservas_a_borrar.append(cuerpo["bookingid"])  # limpieza al final
+    validate(instance=cuerpo, schema=CREAR_BOOKING_SCHEMA)
+    assert cuerpo["booking"] == datos
 
 
-def test_consultar_reserva_creada(reserva_creada):
-    # 1. Consultar la reserva que creó la fixture
-    respuesta = requests.get(f"{BASE_URL}/booking/{reserva_creada}", headers=HEADERS, timeout=15)
+# ---------- Actualización ----------
+def test_actualizar_reserva_completa(api_autenticada, reserva_creada):
+    datos_nuevos = nueva_reserva(firstname="Ana", totalprice=300, depositpaid=False)
 
-    # 2. Validar que los datos coinciden con los enviados
+    respuesta = api_autenticada.actualizar(reserva_creada, datos_nuevos)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == datos_nuevos
+    # Confirmar con un GET que el cambio quedó guardado
+    assert api_autenticada.obtener(reserva_creada).json() == datos_nuevos
+
+
+def test_actualizar_reserva_parcial(api_autenticada, reserva_creada):
+    respuesta = api_autenticada.actualizar_parcial(reserva_creada, {"firstname": "Ana"})
+
     assert respuesta.status_code == 200
     reserva = respuesta.json()
-    assert reserva["firstname"] == "Leonardo"
-    assert reserva["totalprice"] == 150
-    assert reserva["bookingdates"]["checkin"] == "2026-12-10"
+    assert reserva["firstname"] == "Ana"
+    assert reserva["lastname"] == "Perez"  # lo que no se mandó, no cambia
 
 
-def test_reserva_inexistente_devuelve_404():
-    # 1. Consultar un id que no existe
-    respuesta = requests.get(f"{BASE_URL}/booking/999999999", headers=HEADERS, timeout=15)
+# ---------- Borrado ----------
+def test_borrar_reserva(api_autenticada, reserva_creada):
+    respuesta = api_autenticada.borrar(reserva_creada)
 
-    # 2. Validar el 404
-    assert respuesta.status_code == 404
+    # Restful Booker responde 201 al borrar (no 200 ni 204): es una rareza de esta API
+    assert respuesta.status_code == 201
+    assert api_autenticada.obtener(reserva_creada).status_code == 404
+
+
+# ---------- Seguridad y negativos ----------
+def test_actualizar_sin_token_devuelve_403(api, reserva_creada):
+    respuesta = api.actualizar(reserva_creada, nueva_reserva(firstname="Intruso"))
+
+    assert respuesta.status_code == 403
+
+
+def test_borrar_sin_token_devuelve_403(api, reserva_creada):
+    respuesta = api.borrar(reserva_creada)
+
+    assert respuesta.status_code == 403
+
+
+def test_auth_con_credenciales_invalidas(api):
+    respuesta = api.pedir_token("admin", "clave_mala")
+
+    # Responde 200 y no 401: el error viene en el cuerpo
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"reason": "Bad credentials"}

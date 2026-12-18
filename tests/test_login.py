@@ -1,20 +1,15 @@
 import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
-from pages.login_page import LoginPage
+pytestmark = pytest.mark.ui  # marca todos los tests de este archivo
 
 
-def test_login_exitoso(page: Page):
-    login = LoginPage(page)
+@pytest.mark.smoke
+def test_login_exitoso(page: Page, login_page, usuario_valido):
+    login_page.loguearse(usuario_valido["usuario"], usuario_valido["password"])
 
-    # 1. Abrir la página de login
-    login.abrir()
-
-    # 2. Loguearse con un usuario válido
-    login.loguearse("standard_user", "secret_sauce")
-
-    # 3. Validar que llegamos a la página de productos
     expect(page).to_have_url(re.compile(r".*/inventory\.html"))
     expect(page.get_by_text("Products")).to_be_visible()
 
@@ -29,15 +24,8 @@ def test_login_exitoso(page: Page):
     ],
     ids=["usuario_bloqueado", "password_incorrecta", "usuario_vacio", "password_vacia"],
 )
-def test_login_fallido(page: Page, usuario, password, mensaje_esperado):
-    login = LoginPage(page)
+def test_login_fallido(page: Page, login_page, usuario, password, mensaje_esperado):
+    login_page.loguearse(usuario, password)
 
-    # 1. Abrir la página de login
-    login.abrir()
-
-    # 2. Intentar loguearse con los datos de cada caso
-    login.loguearse(usuario, password)
-
-    # 3. Validar el mensaje de error y que NO pasamos a productos
-    expect(login.mensaje_error).to_have_text(mensaje_esperado)
+    expect(login_page.mensaje_error).to_have_text(mensaje_esperado)
     expect(page).not_to_have_url(re.compile(r".*/inventory\.html"))

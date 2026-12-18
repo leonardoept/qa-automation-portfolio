@@ -9,7 +9,7 @@ class LoginPage:
     Las validaciones (expect) quedan en los tests, no en la página.
     """
 
-    URL = "https://www.saucedemo.com/"
+    URL = "/"  # la base_url viene de conftest.py
 
     def __init__(self, page: Page):
         self.page = page
