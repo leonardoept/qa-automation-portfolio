@@ -1,8 +1,10 @@
 # 🧪 QA Automation Portfolio – Playwright + Pytest + API
 
 [![Tests](https://github.com/leonardoept/qa-automation-portfolio/actions/workflows/tests.yml/badge.svg)](https://github.com/leonardoept/qa-automation-portfolio/actions/workflows/tests.yml)
+📊 [Reporte Allure de la última corrida](https://leonardoept.github.io/qa-automation-portfolio/)
 
 Proyecto de automatización de pruebas en Python con dos capas:
+
 - **UI end-to-end** sobre [SauceDemo](https://www.saucedemo.com/), una aplicación de e-commerce de práctica.
 - **API REST** sobre [Restful Booker](https://restful-booker.herokuapp.com/), una API de reservas de práctica.
 
