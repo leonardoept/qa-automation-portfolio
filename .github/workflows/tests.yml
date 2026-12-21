@@ -1,16 +1,17 @@
-# Workflow de CI: corre los tests de Playwright en cada push y pull request.
 name: Tests
 
 on:
   push:
     branches: [ main ]
   pull_request:
-  workflow_dispatch:        # permite correrlo a mano desde la pestaña Actions
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-
     steps:
       - name: Descargar el código del repo
         uses: actions/checkout@v4
@@ -19,7 +20,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-          cache: pip        # guarda las librerías para que la próxima vez sea más rápido
+          cache: pip
 
       - name: Instalar dependencias
         run: pip install -r requirements.txt
@@ -27,5 +28,49 @@ jobs:
       - name: Instalar Chromium para Playwright
         run: python -m playwright install --with-deps chromium
 
-      - name: Correr los tests
-        run: pytest -v
+      - name: Correr los tests y generar resultados de Allure
+        run: pytest --alluredir=allure-results
+
+      - name: Guardar resultados de Allure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
+
+  reporte:
+    needs: test
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Descargar resultados de Allure
+        uses: actions/download-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generar reporte Allure
+        run: |
+          npm install -g allure-commandline
+          allure generate allure-results -o allure-report --clean
+
+      - name: Subir el reporte a Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: allure-report
+
+      - name: Publicar en GitHub Pages
+        id: despliegue
+        uses: actions/deploy-pages@v4

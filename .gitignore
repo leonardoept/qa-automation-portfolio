@@ -222,3 +222,5 @@ __marimo__/
 # Notas de trabajo locales (no se publican)
 CLAUDE.md
 APRENDIZAJES.md
+allure-results/
+allure-report/
